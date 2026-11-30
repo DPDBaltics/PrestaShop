@@ -37,10 +37,12 @@ if (!defined('_PS_VERSION_')) {
  */
 class ReceiverPhoneProvider
 {
-    const LITHUANIA_CALL_PREFIX = '370';
-    const LITHUANIA_OLD_LOCAL_PREFIX = '86';
-    const LITHUANIA_MOBILE_PREFIX = '6';
-    const LITHUANIA_OLD_LOCAL_LENGTH = 9;
+    const LITHUANIA_AREA = '+370';
+    const LITHUANIA_TRUNK_PREFIX = '8';
+    const LITHUANIA_NATIONAL_LENGTH = 9;
+    const TRUNK_PREFIX = '0';
+    const MIN_PHONE_LENGTH = 6;
+    const MAX_PHONE_LENGTH = 13;
 
     /**
      * @var OrderRepository
@@ -67,15 +69,20 @@ class ReceiverPhoneProvider
     {
         $checkoutPhone = $this->orderRepository->getPhoneByIdCart($order->id_cart);
         $address = new Address((int) $order->id_address_delivery);
+        $addressData = [
+            'phone' => $address->phone,
+            'phone_mobile' => $address->phone_mobile,
+            'deleted' => $address->deleted,
+            'date_upd' => $address->date_upd,
+        ];
+
+        if (!$this->isAddressChangedAfterOrder($addressData, $order->date_add)) {
+            return $checkoutPhone;
+        }
 
         return $this->resolve(
             $checkoutPhone,
-            [
-                'phone' => $address->phone,
-                'phone_mobile' => $address->phone_mobile,
-                'deleted' => $address->deleted,
-                'date_upd' => $address->date_upd,
-            ],
+            $addressData,
             $order->date_add,
             (new Country((int) $address->id_country))->call_prefix,
             array_keys($this->phonePrefixRepository->getCallPrefixes())
@@ -113,7 +120,13 @@ class ReceiverPhoneProvider
             $countryArea = $checkoutPhone['phone_area'];
         }
 
-        return $this->split($addressPhone, $countryArea, $knownAreas);
+        $receiverPhone = $this->split($addressPhone, $countryArea, $knownAreas);
+
+        if (!$this->isValidPhone($receiverPhone['phone'])) {
+            return $checkoutPhone;
+        }
+
+        return $receiverPhone;
     }
 
     private function isAddressChangedAfterOrder(array $address, $orderDateAdd)
@@ -133,15 +146,23 @@ class ReceiverPhoneProvider
             return ['phone' => substr($phone, strlen($area)), 'phone_area' => $area];
         }
 
-        $isOldLithuanianFormat = $countryArea === Config::PHONE_CODE_PREFIX . self::LITHUANIA_CALL_PREFIX
-            && strlen($phone) === self::LITHUANIA_OLD_LOCAL_LENGTH
-            && strpos($phone, self::LITHUANIA_OLD_LOCAL_PREFIX) === 0;
+        $isLithuanianNationalFormat = $countryArea === self::LITHUANIA_AREA
+            && strlen($phone) === self::LITHUANIA_NATIONAL_LENGTH
+            && strpos($phone, self::LITHUANIA_TRUNK_PREFIX) === 0;
 
-        if ($isOldLithuanianFormat) {
-            $phone = self::LITHUANIA_MOBILE_PREFIX . substr($phone, strlen(self::LITHUANIA_OLD_LOCAL_PREFIX));
+        if ($isLithuanianNationalFormat || strpos($phone, self::TRUNK_PREFIX) === 0) {
+            $phone = substr($phone, 1);
         }
 
         return ['phone' => $phone, 'phone_area' => $countryArea];
+    }
+
+    private function isValidPhone($phone)
+    {
+        $phone = (string) $phone;
+        $length = strlen($phone);
+
+        return ctype_digit($phone) && $length >= self::MIN_PHONE_LENGTH && $length <= self::MAX_PHONE_LENGTH;
     }
 
     private function findLongestArea($phone, array $areas)

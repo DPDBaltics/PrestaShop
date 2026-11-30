@@ -165,6 +165,30 @@ class ReceiverPhoneProviderTest extends PHPUnit_Framework_TestCase
         $this->assertFalse($this->resolve(false, $this->address('+37062222222', '2026-11-29 08:00:00')));
     }
 
+    public function testStripsNationalTrunkPrefixFromLocalNumbers()
+    {
+        $this->assertSame(
+            ['phone' => '52123456', 'phone_area' => '+370'],
+            $this->resolve($this->checkoutPhone, $this->address('852123456', '2026-12-01 09:00:00'))
+        );
+        $this->assertSame(
+            ['phone' => '2079460000', 'phone_area' => '+44'],
+            $this->resolve($this->checkoutPhone, $this->address('020 7946 0000', '2026-12-01 09:00:00'), '44')
+        );
+    }
+
+    public function testKeepsCheckoutPhoneWhenAddressPhoneIsNotAValidNumber()
+    {
+        $this->assertSame(
+            $this->checkoutPhone,
+            $this->resolve($this->checkoutPhone, $this->address('+37062222222 / 852000000', '2026-12-01 09:00:00'))
+        );
+        $this->assertSame(
+            $this->checkoutPhone,
+            $this->resolve($this->checkoutPhone, $this->address('+', '2026-12-01 09:00:00'))
+        );
+    }
+
     private function resolve($checkoutPhone, array $address, $callPrefix = '370')
     {
         $provider = new ReceiverPhoneProvider(

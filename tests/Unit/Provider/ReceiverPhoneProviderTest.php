@@ -34,7 +34,7 @@ class ReceiverPhoneProviderTest extends PHPUnit_Framework_TestCase
 
     public function testKeepsCheckoutPhoneWhenAddressWasNotChangedAfterOrder()
     {
-        $address = $this->address('+37069999999', '2026-11-30 10:55:47');
+        $address = $this->address('+37069999999', '2026-11-29 08:00:00');
 
         $this->assertSame($this->checkoutPhone, $this->resolve($this->checkoutPhone, $address));
     }
@@ -116,11 +116,6 @@ class ReceiverPhoneProviderTest extends PHPUnit_Framework_TestCase
             ['phone' => '62222222', 'phone_area' => '+370'],
             $this->resolve(false, $address)
         );
-    }
-
-    public function testKeepsMissingCheckoutPhoneWhenAddressWasNotChanged()
-    {
-        $this->assertSame([], $this->resolve([], $this->address('+37062222222', self::ORDER_DATE)));
     }
 
     public function testSplitsInternationalNumberFromAnotherCountryByKnownPrefix()

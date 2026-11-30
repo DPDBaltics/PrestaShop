@@ -54,6 +54,11 @@ class ReceiverPhoneProvider
      */
     private $phonePrefixRepository;
 
+    /**
+     * @var string[]|null
+     */
+    private $knownAreas;
+
     public function __construct(OrderRepository $orderRepository, PhonePrefixRepository $phonePrefixRepository)
     {
         $this->orderRepository = $orderRepository;
@@ -85,7 +90,7 @@ class ReceiverPhoneProvider
             $addressData,
             $order->date_add,
             (new Country((int) $address->id_country))->call_prefix,
-            array_keys($this->phonePrefixRepository->getCallPrefixes())
+            $this->getKnownAreas()
         );
     }
 
@@ -114,11 +119,8 @@ class ReceiverPhoneProvider
             return $checkoutPhone;
         }
 
-        $countryArea = in_array((string) $callPrefix, ['', '0'], true) ? '' : Config::PHONE_CODE_PREFIX . $callPrefix;
-
-        if ($countryArea === '' && !empty($checkoutPhone['phone_area'])) {
-            $countryArea = $checkoutPhone['phone_area'];
-        }
+        $checkoutArea = isset($checkoutPhone['phone_area']) ? $checkoutPhone['phone_area'] : '';
+        $countryArea = empty($callPrefix) ? $checkoutArea : Config::PHONE_CODE_PREFIX . $callPrefix;
 
         $receiverPhone = $this->split($addressPhone, $countryArea, $knownAreas);
 
@@ -127,6 +129,15 @@ class ReceiverPhoneProvider
         }
 
         return $receiverPhone;
+    }
+
+    private function getKnownAreas()
+    {
+        if ($this->knownAreas === null) {
+            $this->knownAreas = array_keys($this->phonePrefixRepository->getCallPrefixes());
+        }
+
+        return $this->knownAreas;
     }
 
     private function isAddressChangedAfterOrder(array $address, $orderDateAdd)
@@ -141,7 +152,7 @@ class ReceiverPhoneProvider
     private function split($phone, $countryArea, array $knownAreas)
     {
         if (strpos($phone, Config::PHONE_CODE_PREFIX) === 0) {
-            $area = $this->findLongestArea($phone, array_merge([$countryArea], $knownAreas));
+            $area = $this->findLongestArea($phone, $knownAreas);
 
             return ['phone' => substr($phone, strlen($area)), 'phone_area' => $area];
         }

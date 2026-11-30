@@ -17,7 +17,7 @@ services:
   invertus.dpdbaltics.factory.shipment_data_factory:
     class: 'Invertus\dpdBaltics\Factory\ShipmentDataFactory'
     arguments:
-      - '@invertus.dpdbaltics.repository.order_repository'
+      - '@invertus.dpdbaltics.provider.receiver_phone_provider'
       - '@invertus.dpdbaltics.repository.shipment_repository'
       - '@invertus.dpdbaltics.repository.pudo_repository'
       - '@invertus.dpdbaltics.repository.order_delivery_time_repository'

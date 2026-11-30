@@ -37,3 +37,9 @@ services:
     class: 'Invertus\dpdBaltics\Provider\CurrentCountryProvider'
     arguments:
       - '@context'
+
+  invertus.dpdbaltics.provider.receiver_phone_provider:
+    class: 'Invertus\dpdBaltics\Provider\ReceiverPhoneProvider'
+    arguments:
+      - '@invertus.dpdbaltics.repository.order_repository'
+      - '@invertus.dpdbaltics.repository.phone_prefix_repository'

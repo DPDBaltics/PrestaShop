@@ -164,7 +164,7 @@ services:
       - '@invertus.dpdbaltics.repository.parcel_tracking_email_handler'
       - '@invertus.dpdbaltics.service.parcel.parcel_shop_service'
       - '@invertus.dpdbaltics.adapter.address_adapter'
-      - '@invertus.dpdbaltics.repository.order_repository'
+      - '@invertus.dpdbaltics.provider.receiver_phone_provider'
       - '@invertus.dpdbaltics.repository.pudo_repository'
 
   invertus.dpdbaltics.service.api.label_api_service:

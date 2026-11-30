@@ -25,7 +25,7 @@ use Address;
 use Customer;
 use DPDBaltics;
 use Invertus\dpdBaltics\Exception\DpdCarrierException;
-use Invertus\dpdBaltics\Repository\OrderRepository;
+use Invertus\dpdBaltics\Provider\ReceiverPhoneProvider;
 use Order;
 use Validate;
 
@@ -60,9 +60,9 @@ class OrderService
         $address = new Address($idOrderAddress, $idLang);
         $customerAddresses = $customer->getAddresses($idLang);
 
-        /** @var OrderRepository $orderRepository */
-        $orderRepository = $this->module->getModuleContainer('invertus.dpdbaltics.repository.order_repository');
-        $dpdOrderPhone = $orderRepository->getPhoneByIdCart($order->id_cart);
+        /** @var ReceiverPhoneProvider $receiverPhoneProvider */
+        $receiverPhoneProvider = $this->module->getModuleContainer('invertus.dpdbaltics.provider.receiver_phone_provider');
+        $dpdOrderPhone = $receiverPhoneProvider->getPhoneByOrder($order);
 
         $details['customer'] = (array) $customer;
         $details['customer']['addresses'] = (array) $customerAddresses;

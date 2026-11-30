@@ -31,8 +31,8 @@ use DPDPudo;
 use DPDShipment;
 use Invertus\dpdBaltics\Config\Config;
 use Invertus\dpdBaltics\DTO\ShipmentData;
+use Invertus\dpdBaltics\Provider\ReceiverPhoneProvider;
 use Invertus\dpdBaltics\Repository\OrderDeliveryTimeRepository;
-use Invertus\dpdBaltics\Repository\OrderRepository;
 use Invertus\dpdBaltics\Repository\PudoRepository;
 use Invertus\dpdBaltics\Repository\ShipmentRepository;
 use Order;
@@ -44,9 +44,9 @@ if (!defined('_PS_VERSION_')) {
 class ShipmentDataFactory
 {
     /**
-     * @var OrderRepository
+     * @var ReceiverPhoneProvider
      */
-    private $orderRepository;
+    private $receiverPhoneProvider;
     /**
      * @var ShipmentRepository
      */
@@ -62,12 +62,12 @@ class ShipmentDataFactory
     private $orderDeliveryTimeRepository;
 
     public function __construct(
-        OrderRepository $orderRepository,
+        ReceiverPhoneProvider $receiverPhoneProvider,
         ShipmentRepository $shipmentRepository,
         PudoRepository $pudoRepository,
         OrderDeliveryTimeRepository $orderDeliveryTimeRepository
     ) {
-        $this->orderRepository = $orderRepository;
+        $this->receiverPhoneProvider = $receiverPhoneProvider;
         $this->shipmentRepository = $shipmentRepository;
         $this->pudoRepository = $pudoRepository;
         $this->orderDeliveryTimeRepository = $orderDeliveryTimeRepository;
@@ -93,7 +93,7 @@ class ShipmentDataFactory
         $shipmentData->setEmail($customer->email);
 
         /** Phone */
-        $dpdOrderPhone = $this->orderRepository->getPhoneByIdCart($order->id_cart);
+        $dpdOrderPhone = $this->receiverPhoneProvider->getPhoneByOrder($order);
         if (isset($dpdOrderPhone['phone_area'])) {
             $shipmentData->setPhoneArea($dpdOrderPhone['phone_area']);
         }

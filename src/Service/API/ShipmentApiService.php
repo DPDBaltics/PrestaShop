@@ -27,8 +27,8 @@ use DPDProduct;
 use Invertus\dpdBaltics\Adapter\AddressAdapter;
 use Invertus\dpdBaltics\Config\Config;
 use Invertus\dpdBaltics\DTO\ShipmentData;
+use Invertus\dpdBaltics\Provider\ReceiverPhoneProvider;
 use Invertus\dpdBaltics\Repository\CodPaymentRepository;
-use Invertus\dpdBaltics\Repository\OrderRepository;
 use Invertus\dpdBaltics\Repository\PudoRepository;
 use Invertus\dpdBaltics\Service\Parcel\ParcelShopService;
 use Invertus\dpdBalticsApi\Api\DTO\Request\ShipmentCreationRequest;
@@ -63,7 +63,10 @@ class ShipmentApiService
      * @var AddressAdapter
      */
     private $addressAdapter;
-    private $orderRepository;
+    /**
+     * @var ReceiverPhoneProvider
+     */
+    private $receiverPhoneProvider;
     private $pudoRepository;
 
     public function __construct(
@@ -72,7 +75,7 @@ class ShipmentApiService
         ParcelTrackingEmailHandler $emailHandler,
         ParcelShopService $parcelShopService,
         AddressAdapter $addressAdapter,
-        OrderRepository $orderRepository,
+        ReceiverPhoneProvider $receiverPhoneProvider,
         PudoRepository $pudoRepository
     ) {
         $this->shipmentCreationFactory = $shipmentCreationFactory;
@@ -80,7 +83,7 @@ class ShipmentApiService
         $this->emailHandler = $emailHandler;
         $this->parcelShopService = $parcelShopService;
         $this->addressAdapter = $addressAdapter;
-        $this->orderRepository = $orderRepository;
+        $this->receiverPhoneProvider = $receiverPhoneProvider;
         $this->pudoRepository = $pudoRepository;
     }
 
@@ -201,7 +204,7 @@ class ShipmentApiService
         $customer = new \Customer($order->id_customer);
 
         /** @var array $phoneNumber */
-        $phoneNumber = $this->orderRepository->getPhoneByIdCart($order->id_cart);
+        $phoneNumber = $this->receiverPhoneProvider->getPhoneByOrder($order);
 
         if ($shipmentData->isPudo()) {
             $selectedPudo = $this->pudoRepository->getDPDPudo($shipmentData->getIdPudo());

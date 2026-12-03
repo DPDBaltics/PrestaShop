@@ -441,7 +441,6 @@ function initMap(coordinates, loadMarkers, selectedPudoId, firstLoad, referenceI
 function DPDinitMarkers(map, infoWindow, coordinates, enableBounding, selectedPudoId, removeMarkers, firstLoad) {
     var $parent = map.getDiv().closest('.panel-body');
     setMapOnAll(null);
-    reselectDataPopover();
 
     google.maps.event.addListener(infoWindow, "closeclick", function () {
         $('#checkout-delivery-step').off('click');
@@ -704,7 +703,7 @@ function dpdHidePopOversEvent() {
         return;
     }
 
-    DPDcallExistingPopovers('hide');
+    $('.dpd-more-information[aria-describedby]').popover('hide');
 }
 
 /**
@@ -821,19 +820,10 @@ function DPDinitWorkingHoursPopovers() {
             trigger: 'focus',
             placement: 'right',
             container: $link.closest('.dpd-pudo-container')[0] || 'body',
-            title: $link.attr('title') || $link.attr('data-original-title') || $link.attr('data-bs-original-title') || '',
+            title: $link.attr('title') || '',
             content: $link.attr('data-content') || ''
         });
     });
-}
-
-function DPDdisposePopovers() {
-    var constructor = $.fn.popover.Constructor;
-    var method = constructor && constructor.prototype && typeof constructor.prototype.dispose === 'function'
-        ? 'dispose'
-        : 'destroy';
-
-    DPDcallExistingPopovers(method);
 }
 
 function reselectDataPopover() {
@@ -847,7 +837,7 @@ function reselectDataPopover() {
             return;
         } catch (error) {
             dpdUseThemePopover = false;
-            DPDdisposePopovers();
+            DPDcallExistingPopovers(typeof $.fn.popover.Constructor.prototype.dispose === 'function' ? 'dispose' : 'destroy');
         }
     }
 

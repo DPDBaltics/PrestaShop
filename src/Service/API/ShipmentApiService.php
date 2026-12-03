@@ -259,10 +259,7 @@ class ShipmentApiService
         return Config::productHasDeliveryTime($parcelType);
     }
 
-    /**
-     * DPD refuses a "+" in the email when the Predict notification is on,
-     * so the sub-address tag is dropped there: name+shop@example.com becomes name@example.com.
-     */
+    // DPD refuses "+" in the email with Predict on, so name+shop@example.com is sent as name@example.com
     private function getRecipientEmail(ShipmentData $shipmentData, $parcelType)
     {
         $email = $shipmentData->getEmail();

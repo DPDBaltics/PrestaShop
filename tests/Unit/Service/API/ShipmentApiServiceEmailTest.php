@@ -32,23 +32,31 @@ class ShipmentApiServiceEmailTest extends TestCase
     /**
      * @dataProvider courierEmailProvider
      */
-    public function testCourierLabelEmailDropsPlusTag($email, $expected)
+    public function testCourierLabelEmailDropsPlusTag($email, $parcelType, $expected)
     {
-        $this->assertSame($expected, $this->getRecipientEmail($email, Config::PRODUCT_TYPE_B2B));
-        $this->assertSame($expected, $this->getRecipientEmail($email, Config::PRODUCT_TYPE_B2B_COD));
+        $this->assertSame($expected, $this->getRecipientEmail($email, $parcelType));
     }
 
     public function courierEmailProvider()
     {
-        return [
+        $cases = [
             'plus tag' => ['qa+test@example.com', 'qa@example.com'],
             'several plus signs' => ['qa+tag+x@example.com', 'qa@example.com'],
             'case kept' => ['QA+T@Example.COM', 'QA@Example.COM'],
             'no plus' => ['q.a_b-c@example.com', 'q.a_b-c@example.com'],
             'plus first is not a tag' => ['+qa@example.com', '+qa@example.com'],
+            'plus in domain kept' => ['qa@ex+ample.com', 'qa@ex+ample.com'],
             'empty' => ['', ''],
             'null' => [null, null],
         ];
+        $rows = [];
+        foreach ([Config::PRODUCT_TYPE_B2B, Config::PRODUCT_TYPE_B2B_COD] as $parcelType) {
+            foreach ($cases as $name => $case) {
+                $rows[$parcelType . ' ' . $name] = [$case[0], $parcelType, $case[1]];
+            }
+        }
+
+        return $rows;
     }
 
     /**

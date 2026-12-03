@@ -46,6 +46,8 @@
                     <div class="row">
                         {if $service->getCountry() != 'PL'}
                             <div class="col-lg-7">
+                                {if !empty($service->getOpeningHours())}
+                                {capture name='dpdWorkingHours'}{include file='module:dpdbaltics/views/templates/hook/front/partials/working-hours.tpl' workingHours=$service->getOpeningHours()}{if isset($service->extraInfo)}{$service->extraInfo|escape:'htmlall':'UTF-8'}{/if}{/capture}
                                 <p
                                         class="clearfix dpd-more-information expand"
                                         tabindex="0"
@@ -57,9 +59,10 @@
                                         data-html="true"
                                         data-container=".dpd-pudo-container"
                                         title="{l s='Working hours' mod='dpdbaltics'}"
-                                        data-content="{include file='module:dpdbaltics/views/templates/hook/front/partials/working-hours.tpl' workingHours=$service->getOpeningHours()}{if isset($service->extraInfo)}{$service->extraInfo}{/if}">
+                                        data-content="{$smarty.capture.dpdWorkingHours|escape:'htmlall':'UTF-8'}">
                                     {l s='more information' mod='dpdbaltics'}
                                 </p>
+                                {/if}
                             </div>
                         {/if}
                         <div class="col-lg-5">

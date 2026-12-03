@@ -682,6 +682,7 @@ function DPDremoveAnimationFromMap($parent) {
 }
 
 function DPDchangePickupPoints($parent, template) {
+    dpdHidePopOversEvent();
     $parent.find('.dpd-services-block').replaceWith(template);
     $parent.find('.list-inline').on('scroll', dpdHidePopOversEvent);
 }
@@ -703,15 +704,23 @@ function dpdHidePopOversEvent() {
         return;
     }
 
+    DPDcallExistingPopovers('hide');
+}
+
+/**
+ * Calls a popover method only on links that already have an instance:
+ * Bootstrap 5 would otherwise create a default popover for every link.
+ */
+function DPDcallExistingPopovers(method) {
     var constructor = $.fn.popover.Constructor;
 
     $('.dpd-more-information').each(function () {
-        var hasPopover = constructor && typeof constructor.getInstance === 'function'
+        var instance = constructor && typeof constructor.getInstance === 'function'
             ? constructor.getInstance(this)
             : $(this).data('bs.popover');
 
-        if (hasPopover) {
-            $(this).popover('hide');
+        if (instance) {
+            $(this).popover(method);
         }
     });
 }
@@ -777,8 +786,7 @@ function collapseExtraInformationEvent() {
     }
 }
 
-var dpdUseThemePopover = false;
-var dpdPopoverInitFailed = false;
+var dpdUseThemePopover = null;
 
 /**
  * The theme's Bootstrap popover only works when its own dependencies are usable:
@@ -819,17 +827,27 @@ function DPDinitWorkingHoursPopovers() {
     });
 }
 
+function DPDdisposePopovers() {
+    var constructor = $.fn.popover.Constructor;
+    var method = constructor && constructor.prototype && typeof constructor.prototype.dispose === 'function'
+        ? 'dispose'
+        : 'destroy';
+
+    DPDcallExistingPopovers(method);
+}
+
 function reselectDataPopover() {
-    dpdUseThemePopover = !dpdPopoverInitFailed && DPDcanUseThemePopover();
+    if (dpdUseThemePopover === null) {
+        dpdUseThemePopover = DPDcanUseThemePopover();
+    }
 
     if (dpdUseThemePopover) {
         try {
             DPDinitWorkingHoursPopovers();
-            $(document).off('click.dpdWorkingHours');
             return;
         } catch (error) {
-            dpdPopoverInitFailed = true;
             dpdUseThemePopover = false;
+            DPDdisposePopovers();
         }
     }
 

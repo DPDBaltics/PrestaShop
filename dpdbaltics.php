@@ -190,6 +190,10 @@ class DPDBaltics extends CarrierModule
 
     public function hookActionFrontControllerSetMedia()
     {
+        /** @var \Invertus\dpdBaltics\Service\OnePageCheckoutErrorService $onePageCheckoutErrorService */
+        $onePageCheckoutErrorService = $this->getModuleContainer('invertus.dpdbaltics.service.one_page_checkout_error_service');
+        $onePageCheckoutErrorService->dropErrorsOutsideCheckout($this->context->controller);
+
         //TODO fillup this array when more modules are compatible with OPC
         $onePageCheckoutControllers = ['supercheckout', 'onepagecheckoutps', 'thecheckout'];
         $applicableControlelrs = ['order', 'order-opc', 'ShipmentReturn', 'supercheckout'];

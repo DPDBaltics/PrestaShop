@@ -34,6 +34,7 @@ class OnePageCheckoutErrorService
 {
     const ONE_PAGE_CHECKOUT_MODULE = 'ps_onepagecheckout';
     const SESSION_KEY = 'dpdbaltics_opc_errors';
+    const CHECKOUT_PAGE = 'order';
 
     public function isOnePageCheckoutRequest($controller)
     {
@@ -46,27 +47,55 @@ class OnePageCheckoutErrorService
 
     public function keepErrorsForNextPage($controller, array $errors)
     {
-        if (!$this->isOnePageCheckoutRequest($controller)) {
+        if (!$this->isOnePageCheckoutRequest($controller) || !$this->startSession()) {
             return false;
         }
 
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
-
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            return false;
-        }
-
-        $previousErrors = isset($_SESSION[self::SESSION_KEY]) && is_array($_SESSION[self::SESSION_KEY])
-            ? $_SESSION[self::SESSION_KEY]
-            : [];
         $storedNotifications = isset($_SESSION['notifications']) ? $_SESSION['notifications'] : null;
+        $_SESSION['notifications'] = $this->mergeErrors($storedNotifications, $errors, $this->getKeptErrors());
+        unset($_SESSION[self::SESSION_KEY]);
 
-        $_SESSION['notifications'] = $this->mergeErrors($storedNotifications, $errors, $previousErrors);
+        if (empty($errors)) {
+            return false;
+        }
+
         $_SESSION[self::SESSION_KEY] = array_values($errors);
 
-        return !empty($errors);
+        return true;
+    }
+
+    /**
+     * The kept errors are meant for the reloaded checkout page only. Any other page
+     * (payment validation, order confirmation, a page the shopper leaves to) drops them.
+     */
+    public function dropErrorsOutsideCheckout($controller)
+    {
+        if ($this->isCheckoutPage($controller) || $this->isOnePageCheckoutRequest($controller)) {
+            return false;
+        }
+
+        if (!isset($_COOKIE[session_name()]) || !$this->startSession()) {
+            return false;
+        }
+
+        $keptErrors = $this->getKeptErrors();
+        if (empty($keptErrors)) {
+            return false;
+        }
+
+        if (isset($_SESSION['notifications'])) {
+            $_SESSION['notifications'] = $this->mergeErrors($_SESSION['notifications'], [], $keptErrors);
+        }
+        unset($_SESSION[self::SESSION_KEY]);
+
+        return true;
+    }
+
+    public function isCheckoutPage($controller)
+    {
+        return is_object($controller)
+            && isset($controller->php_self)
+            && $controller->php_self === self::CHECKOUT_PAGE;
     }
 
     /**
@@ -87,5 +116,21 @@ class OnePageCheckoutErrorService
         $notifications['error'] = array_values(array_unique(array_merge($storedErrors, $errors)));
 
         return json_encode($notifications);
+    }
+
+    private function getKeptErrors()
+    {
+        return isset($_SESSION[self::SESSION_KEY]) && is_array($_SESSION[self::SESSION_KEY])
+            ? $_SESSION[self::SESSION_KEY]
+            : [];
+    }
+
+    private function startSession()
+    {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_start();
+        }
+
+        return session_status() === PHP_SESSION_ACTIVE;
     }
 }

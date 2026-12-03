@@ -34,7 +34,7 @@ $(document).ready(function () {
 
     $('#dpd_address_template_form').on('submit', function () {
        var valid = true;
-        $('[required]').each(function() {
+        $form.find('[required]').each(function() {
             if ($(this).is(':invalid') || !$(this).val()) {
                 valid = false;
                 $(this).addClass('empty-input-border');

@@ -71,6 +71,7 @@
 .dpd-services-block .list-inline-item {
   display: inline-block !important;
   min-width: 300px;
+  vertical-align: top;
 }
 
 .dpd-services-block > .list-inline {

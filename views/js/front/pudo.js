@@ -249,7 +249,7 @@ $(document).ready(function () {
                     initMap(coordinates, true, false, false, $idReference);
                 }
                 DPDremoveAnimationFromMap($parent);
-                $("[data-toggle=popover]").popover();
+                reselectDataPopover();
             },
             error: function (response) {
                 var responseText = JSON.parse(response.responseText);
@@ -441,10 +441,7 @@ function initMap(coordinates, loadMarkers, selectedPudoId, firstLoad, referenceI
 function DPDinitMarkers(map, infoWindow, coordinates, enableBounding, selectedPudoId, removeMarkers, firstLoad) {
     var $parent = map.getDiv().closest('.panel-body');
     setMapOnAll(null);
-    var $dataPopovers = $('[data-toggle="popover"]');
-    if ($dataPopovers.popover() !== 'undefined' && 'AdminOrders' !== currentController) {
-        $dataPopovers.popover();
-    }
+    reselectDataPopover();
 
     google.maps.event.addListener(infoWindow, "closeclick", function () {
         $('#checkout-delivery-step').off('click');
@@ -702,8 +699,20 @@ function DPDremoveMessage(parent) {
 
 
 function dpdHidePopOversEvent() {
+    if (!dpdUseThemePopover) {
+        return;
+    }
+
+    var constructor = $.fn.popover.Constructor;
+
     $('.dpd-more-information').each(function () {
-        $(this).popover('hide');
+        var hasPopover = constructor && typeof constructor.getInstance === 'function'
+            ? constructor.getInstance(this)
+            : $(this).data('bs.popover');
+
+        if (hasPopover) {
+            $(this).popover('hide');
+        }
     });
 }
 
@@ -768,12 +777,64 @@ function collapseExtraInformationEvent() {
     }
 }
 
-function reselectDataPopover() {
-    var $dataPopovers = $('[data-toggle="popover"]');
-    if ($dataPopovers.popover() !== 'undefined' && 'AdminOrders' !== currentController) {
-        $dataPopovers.popover();
-    } else {
-        $(document).on('click', '.dpd-more-information.expand', expandExtraInformationEvent);
-        $(document).on('click', '.dpd-more-information.dpd-collapse', collapseExtraInformationEvent);
+var dpdUseThemePopover = false;
+var dpdPopoverInitFailed = false;
+
+/**
+ * The theme's Bootstrap popover only works when its own dependencies are usable:
+ * Bootstrap 4 alpha (Classic) needs a Tether constructor, and the PS 9.2 Classic
+ * build exposes window.Tether as a module object instead.
+ */
+function DPDcanUseThemePopover() {
+    if (typeof $.fn.popover !== 'function') {
+        return false;
     }
+
+    var constructor = $.fn.popover.Constructor;
+    var version = constructor && constructor.VERSION ? String(constructor.VERSION) : '';
+
+    if (version.indexOf('4.0.0-alpha') === 0) {
+        return typeof window.Tether === 'function';
+    }
+
+    return true;
+}
+
+/**
+ * Options are passed explicitly because Bootstrap 5 (Hummingbird) ignores the
+ * data-content, data-html and data-container attributes of Bootstrap 4.
+ */
+function DPDinitWorkingHoursPopovers() {
+    $('.dpd-more-information').each(function () {
+        var $link = $(this);
+
+        $link.popover({
+            html: true,
+            trigger: 'focus',
+            placement: 'right',
+            container: $link.closest('.dpd-pudo-container')[0] || 'body',
+            title: $link.attr('title') || $link.attr('data-original-title') || $link.attr('data-bs-original-title') || '',
+            content: $link.attr('data-content') || ''
+        });
+    });
+}
+
+function reselectDataPopover() {
+    dpdUseThemePopover = !dpdPopoverInitFailed && DPDcanUseThemePopover();
+
+    if (dpdUseThemePopover) {
+        try {
+            DPDinitWorkingHoursPopovers();
+            $(document).off('click.dpdWorkingHours');
+            return;
+        } catch (error) {
+            dpdPopoverInitFailed = true;
+            dpdUseThemePopover = false;
+        }
+    }
+
+    $(document)
+        .off('click.dpdWorkingHours')
+        .on('click.dpdWorkingHours', '.dpd-more-information.expand', expandExtraInformationEvent)
+        .on('click.dpdWorkingHours', '.dpd-more-information.dpd-collapse', collapseExtraInformationEvent);
 }

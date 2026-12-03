@@ -190,6 +190,10 @@ class DPDBaltics extends CarrierModule
 
     public function hookActionFrontControllerSetMedia()
     {
+        /** @var \Invertus\dpdBaltics\Service\OnePageCheckoutErrorService $onePageCheckoutErrorService */
+        $onePageCheckoutErrorService = $this->getModuleContainer('invertus.dpdbaltics.service.one_page_checkout_error_service');
+        $onePageCheckoutErrorService->dropErrorsOutsideCheckout($this->context->controller);
+
         //TODO fillup this array when more modules are compatible with OPC
         $onePageCheckoutControllers = ['supercheckout', 'onepagecheckoutps', 'thecheckout'];
         $applicableControlelrs = ['order', 'order-opc', 'ShipmentReturn', 'supercheckout'];
@@ -355,6 +359,26 @@ class DPDBaltics extends CarrierModule
             return;
         }
 
+        $controller = $this->context->controller;
+        $hasErrorList = isset($controller->errors) && is_array($controller->errors);
+        $errorCountBefore = $hasErrorList ? count($controller->errors) : 0;
+
+        $this->validateDeliveryStep($params);
+
+        if (!$hasErrorList) {
+            return;
+        }
+
+        /** @var \Invertus\dpdBaltics\Service\OnePageCheckoutErrorService $onePageCheckoutErrorService */
+        $onePageCheckoutErrorService = $this->getModuleContainer('invertus.dpdbaltics.service.one_page_checkout_error_service');
+        $onePageCheckoutErrorService->keepErrorsForNextPage(
+            $controller,
+            array_slice($controller->errors, $errorCountBefore)
+        );
+    }
+
+    private function validateDeliveryStep(&$params)
+    {
         /** @var Cart $cart */
         $cart = $params['cart'];
         $carrier = new Carrier($cart->id_carrier);

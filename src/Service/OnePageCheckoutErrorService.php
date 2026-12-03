@@ -28,40 +28,48 @@ if (!defined('_PS_VERSION_')) {
  * The PrestaShop 9.2 one-page checkout (ps_onepagecheckout) runs actionValidateStepComplete
  * from its JSON submit controller and then reloads the checkout page, so errors added to
  * the controller are never shown. Keeping them in the session notifications makes the
- * reloaded checkout page display them.
+ * reloaded checkout page display them. The kept errors are also remembered in the shop
+ * cookie, so other requests only open the session when there is something to remove.
  */
 class OnePageCheckoutErrorService
 {
     const ONE_PAGE_CHECKOUT_MODULE = 'ps_onepagecheckout';
-    const SESSION_KEY = 'dpdbaltics_opc_errors';
+    const COOKIE_KEY = 'dpdbaltics_opc_errors';
     const CHECKOUT_PAGE = 'order';
+
+    private $context;
+
+    public function __construct($context)
+    {
+        $this->context = $context;
+    }
 
     public function isOnePageCheckoutRequest($controller)
     {
-        return is_object($controller)
-            && isset($controller->module)
-            && is_object($controller->module)
-            && isset($controller->module->name)
-            && $controller->module->name === self::ONE_PAGE_CHECKOUT_MODULE;
+        return isset($controller->module->name) && $controller->module->name === self::ONE_PAGE_CHECKOUT_MODULE;
+    }
+
+    public function isCheckoutPage($controller)
+    {
+        return isset($controller->php_self) && $controller->php_self === self::CHECKOUT_PAGE;
     }
 
     public function keepErrorsForNextPage($controller, array $errors)
     {
-        if (!$this->isOnePageCheckoutRequest($controller) || !$this->startSession()) {
+        if (!$this->isOnePageCheckoutRequest($controller)) {
+            return false;
+        }
+
+        $keptErrors = $this->getKeptErrors();
+        if ((empty($errors) && empty($keptErrors)) || !$this->startSession()) {
             return false;
         }
 
         $storedNotifications = isset($_SESSION['notifications']) ? $_SESSION['notifications'] : null;
-        $_SESSION['notifications'] = $this->mergeErrors($storedNotifications, $errors, $this->getKeptErrors());
-        unset($_SESSION[self::SESSION_KEY]);
+        $_SESSION['notifications'] = $this->mergeErrors($storedNotifications, $errors, $keptErrors);
+        $this->setKeptErrors($errors);
 
-        if (empty($errors)) {
-            return false;
-        }
-
-        $_SESSION[self::SESSION_KEY] = array_values($errors);
-
-        return true;
+        return !empty($errors);
     }
 
     /**
@@ -74,28 +82,17 @@ class OnePageCheckoutErrorService
             return false;
         }
 
-        if (!isset($_COOKIE[session_name()]) || !$this->startSession()) {
-            return false;
-        }
-
         $keptErrors = $this->getKeptErrors();
         if (empty($keptErrors)) {
             return false;
         }
 
-        if (isset($_SESSION['notifications'])) {
+        if ($this->startSession() && isset($_SESSION['notifications'])) {
             $_SESSION['notifications'] = $this->mergeErrors($_SESSION['notifications'], [], $keptErrors);
         }
-        unset($_SESSION[self::SESSION_KEY]);
+        $this->setKeptErrors([]);
 
         return true;
-    }
-
-    public function isCheckoutPage($controller)
-    {
-        return is_object($controller)
-            && isset($controller->php_self)
-            && $controller->php_self === self::CHECKOUT_PAGE;
     }
 
     /**
@@ -120,9 +117,22 @@ class OnePageCheckoutErrorService
 
     private function getKeptErrors()
     {
-        return isset($_SESSION[self::SESSION_KEY]) && is_array($_SESSION[self::SESSION_KEY])
-            ? $_SESSION[self::SESSION_KEY]
-            : [];
+        $cookie = $this->context->cookie;
+        $keptErrors = isset($cookie->{self::COOKIE_KEY}) ? json_decode($cookie->{self::COOKIE_KEY}, true) : null;
+
+        return is_array($keptErrors) ? $keptErrors : [];
+    }
+
+    private function setKeptErrors(array $errors)
+    {
+        $cookie = $this->context->cookie;
+        if (empty($errors)) {
+            unset($cookie->{self::COOKIE_KEY});
+        }
+        if (!empty($errors)) {
+            $cookie->{self::COOKIE_KEY} = json_encode(array_values($errors));
+        }
+        $cookie->write();
     }
 
     private function startSession()

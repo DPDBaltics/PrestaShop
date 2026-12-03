@@ -33,6 +33,8 @@ services:
 
   invertus.dpdbaltics.service.one_page_checkout_error_service:
     class: 'Invertus\dpdBaltics\Service\OnePageCheckoutErrorService'
+    arguments:
+      - '@context'
 
   invertus.dpdbaltics.service.language_service:
     class: 'Invertus\dpdBaltics\Service\LanguageService'

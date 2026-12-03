@@ -26,36 +26,40 @@ use Invertus\dpdBaltics\Service\OnePageCheckoutErrorService;
 
 class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
 {
+    const PICKUP_ERROR = 'Please select pickup point for carrier: DPD Pickup points.';
+
     public function testDetectsOnePageCheckoutController()
     {
-        $service = new OnePageCheckoutErrorService();
-
-        $this->assertTrue($service->isOnePageCheckoutRequest($this->controller('ps_onepagecheckout')));
+        $this->assertTrue($this->service()->isOnePageCheckoutRequest($this->controller('ps_onepagecheckout')));
     }
 
     public function testIgnoresOtherControllers()
     {
-        $service = new OnePageCheckoutErrorService();
+        $service = $this->service();
 
         $this->assertFalse($service->isOnePageCheckoutRequest($this->controller('thecheckout')));
         $this->assertFalse($service->isOnePageCheckoutRequest(new stdClass()));
         $this->assertFalse($service->isOnePageCheckoutRequest(null));
     }
 
+    public function testRecognisesCheckoutPage()
+    {
+        $service = $this->service();
+
+        $this->assertTrue($service->isCheckoutPage($this->page('order')));
+        $this->assertFalse($service->isCheckoutPage($this->page('product')));
+        $this->assertFalse($service->isCheckoutPage(null));
+    }
+
     public function testAddsErrorsToEmptyNotifications()
     {
-        $service = new OnePageCheckoutErrorService();
+        $result = json_decode($this->service()->mergeErrors(null, [self::PICKUP_ERROR]), true);
 
-        $message = 'Please select pickup point for carrier: DPD Pickup points.';
-
-        $result = json_decode($service->mergeErrors(null, [$message]), true);
-
-        $this->assertSame([$message], $result['error']);
+        $this->assertSame([self::PICKUP_ERROR], $result['error']);
     }
 
     public function testKeepsExistingNotificationsAndSkipsDuplicates()
     {
-        $service = new OnePageCheckoutErrorService();
         $stored = json_encode([
             'error' => ['Existing error'],
             'warning' => [],
@@ -63,7 +67,7 @@ class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
             'info' => [],
         ]);
 
-        $result = json_decode($service->mergeErrors($stored, ['Existing error', 'New error']), true);
+        $result = json_decode($this->service()->mergeErrors($stored, ['Existing error', 'New error']), true);
 
         $this->assertSame(['Existing error', 'New error'], $result['error']);
         $this->assertSame(['Saved'], $result['success']);
@@ -71,54 +75,39 @@ class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
 
     public function testRecoversFromBrokenStoredNotifications()
     {
-        $service = new OnePageCheckoutErrorService();
-
-        $result = json_decode($service->mergeErrors('not json', ['New error']), true);
+        $result = json_decode($this->service()->mergeErrors('not json', ['New error']), true);
 
         $this->assertSame(['New error'], $result['error']);
     }
 
-    public function testDoesNotStoreErrorsOutsideOnePageCheckout()
+    public function testRemovesErrorsKeptByEarlierSubmit()
     {
-        $service = new OnePageCheckoutErrorService();
+        $stored = json_encode(['error' => [self::PICKUP_ERROR, 'Error from another module']]);
 
-        $this->assertFalse($service->keepErrorsForNextPage($this->controller('thecheckout'), ['Some error']));
-        $this->assertFalse($service->keepErrorsForNextPage(null, ['Some error']));
+        $result = json_decode($this->service()->mergeErrors($stored, ['New DPD error'], [self::PICKUP_ERROR]), true);
+
+        $this->assertSame(['Error from another module', 'New DPD error'], $result['error']);
     }
 
-    public function testRemovesErrorsKeptByEarlierSubmitWhenValidationPasses()
+    public function testDoesNothingOutsideOnePageCheckout()
     {
-        $service = new OnePageCheckoutErrorService();
-        $message = 'Please select pickup point for carrier: DPD Pickup points.';
-        $stored = json_encode(['error' => [$message, 'Error from another module']]);
+        $context = $this->context();
+        $service = new OnePageCheckoutErrorService($context);
 
-        $result = json_decode($service->mergeErrors($stored, [], [$message]), true);
-
-        $this->assertSame(['Error from another module'], $result['error']);
+        $this->assertFalse($service->keepErrorsForNextPage($this->controller('thecheckout'), [self::PICKUP_ERROR]));
+        $this->assertFalse($service->keepErrorsForNextPage(null, [self::PICKUP_ERROR]));
+        $this->assertSame(0, $context->cookie->writes);
     }
 
-    public function testReplacesErrorsKeptByEarlierSubmit()
+    public function testOtherPagesDoNotTouchSessionWhenNothingIsKept()
     {
-        $service = new OnePageCheckoutErrorService();
-        $stored = json_encode(['error' => ['Old DPD error']]);
+        $context = $this->context();
+        $service = new OnePageCheckoutErrorService($context);
 
-        $result = json_decode($service->mergeErrors($stored, ['New DPD error'], ['Old DPD error']), true);
-
-        $this->assertSame(['New DPD error'], $result['error']);
-    }
-
-    public function testRecognisesCheckoutPage()
-    {
-        $service = new OnePageCheckoutErrorService();
-        $orderPage = new stdClass();
-        $orderPage->php_self = 'order';
-        $productPage = new stdClass();
-        $productPage->php_self = 'product';
-
-        $this->assertTrue($service->isCheckoutPage($orderPage));
-        $this->assertFalse($service->isCheckoutPage($productPage));
-        $this->assertFalse($service->dropErrorsOutsideCheckout($orderPage));
-        $this->assertFalse($service->dropErrorsOutsideCheckout($this->controller('ps_onepagecheckout')));
+        $this->assertFalse($service->dropErrorsOutsideCheckout($this->page('product')));
+        $this->assertFalse($service->keepErrorsForNextPage($this->controller('ps_onepagecheckout'), []));
+        $this->assertSame(PHP_SESSION_NONE, session_status());
+        $this->assertSame(0, $context->cookie->writes);
     }
 
     /**
@@ -127,21 +116,18 @@ class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
      */
     public function testKeptErrorsReachCheckoutAndAreDroppedOnOtherPages()
     {
-        $service = new OnePageCheckoutErrorService();
-        $opcSubmit = $this->controller('ps_onepagecheckout');
-        $message = 'Please select pickup point for carrier: DPD Pickup points.';
+        $context = $this->context();
+        $service = new OnePageCheckoutErrorService($context);
 
-        $this->assertTrue($service->keepErrorsForNextPage($opcSubmit, [$message]));
-        $this->assertSame([$message], json_decode($_SESSION['notifications'], true)['error']);
+        $this->assertTrue($service->keepErrorsForNextPage($this->controller('ps_onepagecheckout'), [self::PICKUP_ERROR]));
+        $this->assertSame([self::PICKUP_ERROR], json_decode($_SESSION['notifications'], true)['error']);
+        $this->assertFalse($service->dropErrorsOutsideCheckout($this->page('order')));
 
-        $_COOKIE[session_name()] = session_id();
-        $_SESSION['notifications'] = json_encode(['error' => [$message, 'Error from another module']]);
-        $confirmationPage = new stdClass();
-        $confirmationPage->php_self = 'order-confirmation';
+        $_SESSION['notifications'] = json_encode(['error' => [self::PICKUP_ERROR, 'Error from another module']]);
 
-        $this->assertTrue($service->dropErrorsOutsideCheckout($confirmationPage));
+        $this->assertTrue($service->dropErrorsOutsideCheckout($this->page('order-confirmation')));
         $this->assertSame(['Error from another module'], json_decode($_SESSION['notifications'], true)['error']);
-        $this->assertFalse(isset($_SESSION[OnePageCheckoutErrorService::SESSION_KEY]));
+        $this->assertFalse(isset($context->cookie->{OnePageCheckoutErrorService::COOKIE_KEY}));
     }
 
     /**
@@ -150,14 +136,28 @@ class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
      */
     public function testPassingSubmitRemovesErrorsKeptByFailedSubmit()
     {
-        $service = new OnePageCheckoutErrorService();
+        $context = $this->context();
+        $service = new OnePageCheckoutErrorService($context);
         $opcSubmit = $this->controller('ps_onepagecheckout');
 
-        $service->keepErrorsForNextPage($opcSubmit, ['Please select pickup point for carrier: DPD Pickup points.']);
+        $service->keepErrorsForNextPage($opcSubmit, [self::PICKUP_ERROR]);
 
         $this->assertFalse($service->keepErrorsForNextPage($opcSubmit, []));
         $this->assertSame([], json_decode($_SESSION['notifications'], true)['error']);
-        $this->assertFalse(isset($_SESSION[OnePageCheckoutErrorService::SESSION_KEY]));
+        $this->assertFalse(isset($context->cookie->{OnePageCheckoutErrorService::COOKIE_KEY}));
+    }
+
+    private function service()
+    {
+        return new OnePageCheckoutErrorService($this->context());
+    }
+
+    private function context()
+    {
+        $context = new stdClass();
+        $context->cookie = new OnePageCheckoutErrorServiceTestCookie();
+
+        return $context;
     }
 
     private function controller($moduleName)
@@ -168,5 +168,23 @@ class OnePageCheckoutErrorServiceTest extends PHPUnit_Framework_TestCase
         $controller->module = $module;
 
         return $controller;
+    }
+
+    private function page($phpSelf)
+    {
+        $page = new stdClass();
+        $page->php_self = $phpSelf;
+
+        return $page;
+    }
+}
+
+class OnePageCheckoutErrorServiceTestCookie
+{
+    public $writes = 0;
+
+    public function write()
+    {
+        ++$this->writes;
     }
 }

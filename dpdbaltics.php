@@ -360,7 +360,7 @@ class DPDBaltics extends CarrierModule
         }
 
         $controller = $this->context->controller;
-        $hasErrorList = $controller && isset($controller->errors) && is_array($controller->errors);
+        $hasErrorList = isset($controller->errors) && is_array($controller->errors);
         $errorCountBefore = $hasErrorList ? count($controller->errors) : 0;
 
         $this->validateDeliveryStep($params);

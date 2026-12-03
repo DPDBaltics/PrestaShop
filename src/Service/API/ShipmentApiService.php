@@ -136,7 +136,7 @@ class ShipmentApiService
             $shipmentData->getParcelAmount(),
             $parcelType,
             $phoneNumber,
-            $shipmentData->getEmail(),
+            $this->getRecipientEmail($shipmentData, $parcelType),
             1
         );
 
@@ -246,12 +246,29 @@ class ShipmentApiService
         $shipmentCreationRequest->setOrderNumber3($shipmentData->getReference4());
         $shipmentCreationRequest->setWeight($shipmentData->getWeight());
 
-        if (Config::productHasDeliveryTime($parcelType)) {
+        if ($this->isPredictProduct($parcelType)) {
             $shipmentCreationRequest->setIdmSmsNumber($shipmentData->getPhone());
             $shipmentCreationRequest->setPredict('y');
         }
 
         return $shipmentCreationRequest;
+    }
+
+    private function isPredictProduct($parcelType)
+    {
+        return Config::productHasDeliveryTime($parcelType);
+    }
+
+    // DPD refuses "+" in the email with Predict on, so name+shop@example.com is sent as name@example.com
+    private function getRecipientEmail(ShipmentData $shipmentData, $parcelType)
+    {
+        $email = $shipmentData->getEmail();
+
+        if (!$email || !$this->isPredictProduct($parcelType)) {
+            return $email;
+        }
+
+        return preg_replace('/^([^+@]+)\+[^@]*@/', '$1@', $email);
     }
 
     private function setPudoData(ShipmentCreationRequest $shipmentCreationRequest, ShipmentData $shipmentData)

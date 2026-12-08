@@ -186,9 +186,7 @@ class DpdBalticsAjaxModuleFrontController extends AbstractFrontController
         $parcelShopService = $this->module->getModuleContainer('invertus.dpdbaltics.service.parcel.parcel_shop_service');
         $productRepo = $this->module->getModuleContainer('invertus.dpdbaltics.repository.product_repository');
 
-        $product = $productRepo->findProductByCarrierReference($carrier->id_reference);
-        $isSameDayDelivery = ($product['product_reference'] === Config::PRODUCT_TYPE_SAME_DAY_DELIVERY);
-        if ($isSameDayDelivery) {
+        if ($productRepo->isSameDayDeliveryProduct($carrier->id_reference)) {
             $city = Config::SAME_DAY_DELIVERY_CITY;
         }
         if ($street) {

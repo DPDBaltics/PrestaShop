@@ -46,7 +46,7 @@ class PhoneRepository extends AbstractEntityRepository
 
     public function saveCarrierPhone($idCart, $dpdPhone, $dpdPhoneCode)
     {
-        $idDpdOrderPhone = $this->phoneRepository->getOrderPhoneIdByCartId($idCart);
+        $idDpdOrderPhone = $this->getOrderPhoneIdByCartId($idCart);
 
         if (!$idDpdOrderPhone) {
             $dpdOrderPhone = new DPDOrderPhone();

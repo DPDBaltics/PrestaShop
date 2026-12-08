@@ -213,4 +213,4 @@
 - Changed the declared minimum requirements to PHP 7.1 and PrestaShop 1.7.4, which is what the module has required since 2021
 
 ## [3.3.3]
-- Fixed the unused PhoneRepository::saveCarrierPhone() failing with a fatal error when called; it now saves or updates the phone for the cart
+- Fixed a fatal error in the repository phone save function that checkout does not use but custom integrations could call; it now saves or updates the phone for the cart

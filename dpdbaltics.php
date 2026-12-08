@@ -625,8 +625,7 @@ class DPDBaltics extends CarrierModule
             $pudoRepo = $this->getModuleContainer('invertus.dpdbaltics.repository.pudo_repository');
             $parcelShopRepo = $this->getModuleContainer('invertus.dpdbaltics.repository.parcel_shop_repository');
             $productRepo = $this->getModuleContainer('invertus.dpdbaltics.repository.product_repository');
-            $product = $productRepo->findProductByCarrierReference($carrier->id_reference);
-            $isSameDayDelivery = ($product['product_reference'] === Config::PRODUCT_TYPE_SAME_DAY_DELIVERY);
+            $isSameDayDelivery = $productRepo->isSameDayDeliveryProduct($carrier->id_reference);
 
             $pudoId = $pudoRepo->getIdByCart($cart->id);
             $selectedPudo = new DPDPudo($pudoId);

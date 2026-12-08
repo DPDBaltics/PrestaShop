@@ -43,7 +43,13 @@ $(document).ready(function () {
     });
 
     $(document).on('change', 'input[name^="delivery_option"]', function () {
-        searchPudoServicesEvent($('select[name="dpd-city"]'));
+        var $citySelect = $('select[name="dpd-city"]');
+
+        if (!$citySelect.length) {
+            return;
+        }
+
+        searchPudoServicesEvent($citySelect);
         var savedPudoId = $('input[name="saved_pudo_id"]').val();
 
         if (savedPudoId !== undefined) {

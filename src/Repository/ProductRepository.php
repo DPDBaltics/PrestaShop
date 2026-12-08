@@ -24,6 +24,7 @@ namespace Invertus\dpdBaltics\Repository;
 use Db;
 use DbQuery;
 use DPDProduct;
+use Invertus\dpdBaltics\Config\Config;
 use mysqli_result;
 use PDOStatement;
 use PrestaShopCollection;
@@ -86,6 +87,13 @@ class ProductRepository extends AbstractEntityRepository
         $query->where('dsc.id_reference = '.(int) $carrierReference);
 
         return $this->db->getRow($query);
+    }
+
+    public function isSameDayDeliveryProduct($carrierReference)
+    {
+        $product = $this->findProductByCarrierReference($carrierReference);
+
+        return is_array($product) && $product['product_reference'] === Config::PRODUCT_TYPE_SAME_DAY_DELIVERY;
     }
 
     /**

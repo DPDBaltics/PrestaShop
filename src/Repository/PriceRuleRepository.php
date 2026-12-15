@@ -22,10 +22,10 @@
 namespace Invertus\dpdBaltics\Repository;
 
 use Address;
-use Context;
 use Db;
 use DbQuery;
 use DPDPriceRule;
+use Invertus\dpdBaltics\Factory\ContextFactory;
 use mysqli_result;
 use PaymentModule;
 use PDOStatement;
@@ -90,7 +90,7 @@ class PriceRuleRepository extends AbstractEntityRepository
         $idShop = null
     ) {
         if (null === $idShop) {
-            $idShop = Context::getContext()->shop->id;
+            $idShop = ContextFactory::getShop()->id;
         }
 
         $query = new DbQuery();

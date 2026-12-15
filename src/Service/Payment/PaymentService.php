@@ -144,7 +144,9 @@ class PaymentService
         $priceRulesIds =
             $this->priceRuleRepository->getByCarrierReference(
                 $deliveryAddress,
-                $carrier->id_reference
+                $carrier->id_reference,
+                false,
+                (int) $cart->id_shop
             );
 
         // All payment methods available for current customer by default

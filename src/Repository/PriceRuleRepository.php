@@ -22,6 +22,7 @@
 namespace Invertus\dpdBaltics\Repository;
 
 use Address;
+use Context;
 use Db;
 use DbQuery;
 use DPDPriceRule;
@@ -78,14 +79,20 @@ class PriceRuleRepository extends AbstractEntityRepository
      * @param Address $deliveryAddress
      * @param int $carrierReferenceId
      * @param bool $includeCountryCheck
+     * @param int|null $idShop defaults to the current shop
      * @return array price rules IDs
      * @throws PrestaShopDatabaseException
      */
     public function getByCarrierReference(
         Address $deliveryAddress,
         $carrierReference,
-        bool $includeCountryCheck = false
+        bool $includeCountryCheck = false,
+        $idShop = null
     ) {
+        if (null === $idShop) {
+            $idShop = Context::getContext()->shop->id;
+        }
+
         $query = new DbQuery();
         $query->select('DISTINCT prc.`id_dpd_price_rule`');
         $query->from('dpd_price_rule_carrier', 'prc');
@@ -114,6 +121,7 @@ class PriceRuleRepository extends AbstractEntityRepository
 
         $query->where('prc.`id_reference`="' . (int) $carrierReference . '" OR prc.`all_carriers`="1"');
         $query->where('pr.active = 1');
+        $query->where('(prs.`id_shop` = ' . (int) $idShop . ' OR prs.`all_shops` = 1)');
         $query->orderBy('pr.position ASC');
 
         if (Validate::isLoadedObject($deliveryAddress)) {

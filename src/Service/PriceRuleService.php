@@ -402,7 +402,7 @@ class PriceRuleService
 
         foreach ($priceRulesIds as $priceRuleId) {
             if (!$this->ensureCarrierHasPriceRule($priceRuleId, $availablePriceRules)) {
-                return false;
+                continue;
             }
 
             $priceRule = new DPDPriceRule($priceRuleId, null, $shopId);

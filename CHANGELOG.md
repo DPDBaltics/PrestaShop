@@ -245,3 +245,6 @@
 - Changed the courier request pick-up time to a date and "from"/"until" time slots that DPD accepts, so DPD no longer rejects requests for an unsupported pick-up time
 - Fixed the courier request page crashing on PHP 8 when DPD answers with its new JSON response
 - Fixed courier requests that DPD accepted being shown as an error and not saved
+
+## [3.3.4]
+- Fixed DPD carriers missing at checkout in one shop of a multistore when a pricing rule of another shop was higher in the pricing rule list; each shop now uses only its own and "All shops" pricing rules for carrier price, payment methods and the product page price

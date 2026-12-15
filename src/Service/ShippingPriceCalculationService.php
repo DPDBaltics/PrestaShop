@@ -22,7 +22,6 @@ namespace Invertus\dpdBaltics\Service;
 
 use Address;
 use Cart;
-use Invertus\dpdBaltics\Factory\ContextFactory;
 use Invertus\dpdBaltics\Repository\PriceRuleRepository;
 
 if (!defined('_PS_VERSION_')) {
@@ -61,13 +60,14 @@ class ShippingPriceCalculationService
         $priceRulesIds = $this->priceRuleRepository->getByCarrierReference(
             $deliveryAddress,
             $carrier->id_reference,
-            true
+            true,
+            (int) $cart->id_shop
         );
 
         $result = $this->priceRuleService->applyPriceRuleForCarrier(
             $cart,
             $priceRulesIds,
-            ContextFactory::getShop()->id
+            (int) $cart->id_shop
         );
 
         if (!$result) {
